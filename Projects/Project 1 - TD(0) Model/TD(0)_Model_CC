@@ -1,0 +1,108 @@
+import numpy as np
+import matplotlib.pyplot as plt
+
+time_steps = 25
+cue_time = 5
+reward_time = 15
+
+r = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+## x(t) basically encodes the animals perception of time and what stimuli it has seen.  ##
+## so in the function below, inputting t = 6 when the cue_time = 5, we will see the
+## output list to have a one at index 1, because thats how many seconds it has been since
+## the animal saw the cue/stimuli ##
+
+def get_x(t):
+    x = np.zeros(time_steps)
+    if t >= cue_time:
+        x[t - cue_time] = 1
+    return x
+
+def get_V(weights, t):
+    if t >= time_steps:
+        return 0.0
+
+    v = np.dot(get_x(t), weights)
+    return v
+
+def get_delta(weights, t, rewards=r):
+    r_t = r[t]
+    v_t = get_V(weights, t)
+    v_next = get_V(weights, t+1)
+
+    delta_t = rewards[t] + (v_next - v_t)
+
+    return delta_t
+
+def model():
+    trials = 200
+    alpha = 0.1
+    # t = 0
+    weights = np.zeros(time_steps)
+    # x = get_x(t)
+
+    # value = get_V(weights, t)
+    # TD_error = get_delta(weights, t)
+
+    deltas = np.zeros((trials, time_steps))
+
+    # training loop
+    for x in range(trials):
+        for t in range(time_steps):
+            v_t = get_V(weights, t)
+            v_t_next = get_V(weights, t+1)
+            delta_t = get_delta(weights, t)
+
+            weights = weights + (alpha * delta_t * get_x(t))
+
+            deltas[x][t] = delta_t
+
+    return deltas, weights
+
+deltas, weights = model()
+
+# ---------- Plot 1: heatmap of delta across learning ----------
+fig, ax = plt.subplots(figsize=(8, 5))
+im = ax.imshow(deltas, aspect="auto", origin="lower",
+               cmap="RdBu_r", vmin=-1, vmax=1, interpolation="nearest")
+ax.axvline(cue_time, color="k", ls="--", lw=1, label="cue")
+ax.axvline(reward_time, color="g", ls="--", lw=1, label="reward")
+ax.set_xlabel("Time step in trial")
+ax.set_ylabel("Trial")
+ax.set_title("TD error (δ) across learning")
+ax.legend(loc="upper right")
+fig.colorbar(im, ax=ax, label="δ (prediction error)")
+plt.tight_layout()
+plt.show()
+
+# ---------- Plot 2: delta in an early, middle and late trial ----------
+fig, ax = plt.subplots(figsize=(8, 4))
+for trial in [0, 19, 199]:
+    ax.plot(deltas[trial], marker="o", ms=3, label=f"Trial {trial + 1}")
+ax.axvline(cue_time, color="k", ls="--", lw=1)
+ax.axvline(reward_time, color="g", ls="--", lw=1)
+ax.axhline(0, color="grey", lw=0.5)
+ax.set_xlabel("Time step in trial")
+ax.set_ylabel("δ")
+ax.set_title("TD error early vs late in learning")
+ax.legend()
+plt.tight_layout()
+plt.show()
+
+# ---------- Plot 3: omission test (reward withheld, no learning) ----------
+r_omit = r.copy()
+r_omit[reward_time] = 0
+omit_deltas = [get_delta(weights, t, r_omit) for t in range(time_steps)]
+
+fig, ax = plt.subplots(figsize=(8, 4))
+ax.plot(deltas[-1], marker="o", ms=3, label="Trained, reward given")
+ax.plot(omit_deltas, marker="o", ms=3, label="Trained, reward omitted")
+ax.axvline(cue_time, color="k", ls="--", lw=1)
+ax.axvline(reward_time, color="g", ls="--", lw=1)
+ax.axhline(0, color="grey", lw=0.5)
+ax.set_xlabel("Time step in trial")
+ax.set_ylabel("δ")
+ax.set_title("Omission test: the dip at the expected reward time")
+ax.legend()
+plt.tight_layout()
+plt.show()
